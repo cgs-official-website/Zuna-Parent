@@ -36,6 +36,12 @@ router.post(
   requireRole('SUPER_ADMIN'),
   ApiKeyController.generateProductApiKey
 );
+// Alias: the admin dashboard UI calls the plural form
+router.post(
+  '/:id/api-keys',
+  requireRole('SUPER_ADMIN'),
+  ApiKeyController.generateProductApiKey
+);
 router.get(
   '/:id/api-keys',
   requireRole('SUPER_ADMIN'),

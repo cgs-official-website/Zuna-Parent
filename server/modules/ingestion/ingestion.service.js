@@ -1,5 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
-import { emitTicketCreated, emitNotification } from '../../lib/socket.js';
+import { emitTicketCreated, emitTicketUpdated, emitTicketMessage, emitNotification } from '../../lib/socket.js';
 import { checkSlidingWindowRateLimit } from '../../lib/redis.js';
 import { logger } from '../../lib/logger.js';
 
@@ -167,5 +167,148 @@ export class IngestionService {
     );
 
     return { ticketId: result.ticket.id };
+  }
+
+  // ---------------------------------------------------------------------------
+  // External product read / reply API (scoped to the product that owns the key)
+  // ---------------------------------------------------------------------------
+
+  /** Shape sent back to external products. Never exposes internal admin data. */
+  static toExternalTicketDto(ticket, messages) {
+    return {
+      id: ticket.id,
+      subject: ticket.subject,
+      description: ticket.description,
+      priority: ticket.priority,
+      status: ticket.status,
+      clientName: ticket.clientName,
+      clientEmail: ticket.clientEmail,
+      createdAt: ticket.createdAt,
+      updatedAt: ticket.updatedAt,
+      ...(messages
+        ? {
+          messages: messages.map((m) => ({
+            id: m.id,
+            sender: m.sender, // CLIENT | ADMIN
+            authorName: m.sender === 'ADMIN' ? 'Zuna Support' : m.authorName,
+            text: m.text,
+            createdAt: m.createdAt
+          }))
+        }
+        : {})
+    };
+  }
+
+  static notFound(id) {
+    const error = new Error(`Ticket ${id} not found`);
+    error.statusCode = 404;
+    return error;
+  }
+
+  static async listExternalTickets(product, { clientEmail, status, page, limit }) {
+    const where = {
+      productId: product.id,
+      ...(clientEmail ? { clientEmail } : {}),
+      ...(status ? { status } : {})
+    };
+
+    const [tickets, total] = await Promise.all([
+      prisma.ticket.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit
+      }),
+      prisma.ticket.count({ where })
+    ]);
+
+    return {
+      data: tickets.map((t) => this.toExternalTicketDto(t)),
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) || 1 }
+    };
+  }
+
+  static async getExternalTicket(product, id, clientEmail) {
+    const ticket = await prisma.ticket.findFirst({
+      where: {
+        id,
+        productId: product.id,
+        ...(clientEmail ? { clientEmail } : {})
+      },
+      include: { messages: { orderBy: { createdAt: 'asc' } } }
+    });
+
+    if (!ticket) throw this.notFound(id);
+    return this.toExternalTicketDto(ticket, ticket.messages);
+  }
+
+  static async addExternalMessage(product, id, { authorName, text, clientEmail }) {
+    const ticket = await prisma.ticket.findFirst({
+      where: {
+        id,
+        productId: product.id,
+        ...(clientEmail ? { clientEmail } : {})
+      }
+    });
+
+    if (!ticket) throw this.notFound(id);
+
+    if (ticket.status === 'CLOSED') {
+      const error = new Error('This ticket is closed. Please raise a new ticket.');
+      error.statusCode = 409;
+      throw error;
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const message = await tx.ticketMessage.create({
+        data: { ticketId: ticket.id, sender: 'CLIENT', authorName, text }
+      });
+
+      // A customer reply on a resolved ticket re-opens it
+      const updatedTicket = await tx.ticket.update({
+        where: { id: ticket.id },
+        data: ticket.status === 'RESOLVED' ? { status: 'OPEN' } : { updatedAt: new Date() },
+        include: {
+          product: { select: { id: true, title: true, category: true, badgeColor: true } },
+          assignedAdmin: true,
+          _count: { select: { messages: true } }
+        }
+      });
+
+      const notification = await tx.notification.create({
+        data: {
+          adminId: null,
+          type: 'TICKET_REPLY',
+          payload: {
+            ticketId: ticket.id,
+            subject: ticket.subject,
+            authorName,
+            productName: product.title,
+            source: 'EXTERNAL_API'
+          },
+          relatedTicketId: ticket.id
+        }
+      });
+
+      return { message, updatedTicket, notification };
+    });
+
+    emitTicketMessage(ticket.id, result.message);
+    emitTicketUpdated(result.updatedTicket);
+    emitNotification(result.notification);
+
+    logger.info(
+      { ticketId: ticket.id, productId: product.id },
+      'Ingested client reply from external SaaS product'
+    );
+
+    return {
+      id: result.message.id,
+      sender: result.message.sender,
+      authorName: result.message.authorName,
+      text: result.message.text,
+      createdAt: result.message.createdAt,
+      ticketStatus: result.updatedTicket.status
+    };
   }
 }

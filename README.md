@@ -138,27 +138,44 @@ npm run dev
 
 ## 🔌 External Product Ticket Ingestion API
 
-External sub-products (HRMS, Clinic System, School System, College System) submit tickets to the central hub using a secure API key:
+External sub-products (HRMS, Clinic System, School System, College System) talk to the central hub with a secure, per-product API key. The key decides which product a ticket belongs to, so every product uses the same endpoints and the same JSON.
 
-- **Endpoint**: `POST /api/ingestion/tickets`
-- **Headers**:
-  ```http
-  Content-Type: application/json
-  x-api-key: YOUR_PRODUCT_API_KEY
-  ```
-- **Payload Schema**:
-  ```json
-  {
-    "productId": "prod_hrms_01",
-    "productName": "Attendance HRMS",
-    "subject": "Fingerprint Sync Latency in Ward A",
-    "description": "Device sync timeout occurring intermittently.",
-    "priority": "HIGH",
-    "customerName": "Dr. Sarah Jenkins",
-    "customerEmail": "sarah.jenkins@hospital.org",
-    "customerPhone": "+91 98765 43210"
-  }
-  ```
+**How to onboard a product**
+1. In the Zuna dashboard open **Products**, pick the product and click **Generate API Key** (Super Admin only). Copy the key immediately, it is shown only once.
+2. Put the key in that product's **backend** `.env` (never in browser code).
+3. The product's backend calls the endpoints below.
+
+All requests need:
+```http
+Content-Type: application/json
+x-api-key: YOUR_PRODUCT_API_KEY
+```
+Limit: 30 requests per minute per key. A product can only see its own tickets.
+
+| Action | Endpoint |
+|---|---|
+| Raise a ticket | `POST /api/public/tickets` |
+| List tickets (optional `?clientEmail=&status=&page=&limit=`) | `GET /api/public/tickets` |
+| Ticket + full conversation (optional `?clientEmail=`) | `GET /api/public/tickets/:id` |
+| Customer reply | `POST /api/public/tickets/:id/messages` |
+
+**Raise a ticket** (`priority` is optional: LOW, MEDIUM, HIGH, URGENT)
+```json
+{
+  "clientName": "Dr. Sarah Jenkins",
+  "clientEmail": "sarah.jenkins@hospital.org",
+  "subject": "Fingerprint Sync Latency in Ward A",
+  "description": "Device sync timeout occurring intermittently.",
+  "priority": "HIGH"
+}
+```
+Response `201`: `{ "success": true, "data": { "ticketId": "cl..." } }`. Save the `ticketId` or filter by `clientEmail` to read the status later.
+
+**Reply**: `POST /api/public/tickets/:id/messages` with `{ "authorName": "Dr. Sarah Jenkins", "text": "Still failing", "clientEmail": "sarah.jenkins@hospital.org" }`. A reply on a RESOLVED ticket re-opens it; a CLOSED ticket returns `409`.
+
+**Status values** returned to products: `OPEN`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`. Messages have `sender` = `CLIENT` or `ADMIN`.
+
+> The landing page form uses a separate keyless route, `POST /api/public/tickets/from-web-form` (honeypot + 15 tickets / 10 min / IP). Products should not use it.
 
 ---
 
