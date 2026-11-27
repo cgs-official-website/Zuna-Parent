@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FiSearch,
@@ -23,10 +23,12 @@ import { PriorityBadge, StatusBadge } from '../common/Badge.jsx';
 import { TableSkeleton } from '../common/Skeleton.jsx';
 import { ticketsService } from '../../services/ticketsService.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useNotifications } from '../../context/NotificationContext.jsx';
 
 export const TicketsTable = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const { markTicketRead } = useNotifications();
   const { team } = useTeam();
   const { products } = useProducts();
 
@@ -49,6 +51,55 @@ export const TicketsTable = () => {
 
   // Selected Ticket for Drawer
   const [selectedTicket, setSelectedTicket] = useState(null);
+
+  // Opening a ticket = the admin has seen its new ticket/reply alerts
+  useEffect(() => {
+    if (selectedTicket?.id) markTicketRead(selectedTicket.id);
+  }, [selectedTicket?.id, markTicketRead]);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  // The list rows carry no messages, so load the full conversation when a ticket is opened
+  useEffect(() => {
+    const id = selectedTicket?.id;
+    if (!id) return undefined;
+    let cancelled = false;
+    ticketsService
+      .getTicketById(id)
+      .then((full) => {
+        if (cancelled || !full) return;
+        setSelectedTicket((prev) => (prev && prev.id === id ? { ...prev, ...full } : prev));
+      })
+      .catch(() => { });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTicket?.id]);
+
+  // Live: customer replies + status/assignee changes show up inside the open drawer instantly
+  useEffect(() => {
+    const onMessage = (e) => {
+      const { ticketId, message } = e.detail || {};
+      if (!ticketId || !message) return;
+      setSelectedTicket((prev) => {
+        if (!prev || prev.id !== ticketId) return prev;
+        const msgs = prev.messages || [];
+        if (msgs.some((m) => m.id === message.id)) return prev;
+        return { ...prev, messages: [...msgs, message] };
+      });
+    };
+    const onUpdated = (e) => {
+      const updated = e.detail;
+      if (!updated?.id) return;
+      setSelectedTicket((prev) => (prev && prev.id === updated.id ? { ...prev, ...updated, messages: prev.messages } : prev));
+    };
+    window.addEventListener('socket:ticket:message', onMessage);
+    window.addEventListener('socket:ticket:updated', onUpdated);
+    return () => {
+      window.removeEventListener('socket:ticket:message', onMessage);
+      window.removeEventListener('socket:ticket:updated', onUpdated);
+    };
+  }, []);
+
   const [replyText, setReplyText] = useState('');
   const [isInternalNote, setIsInternalNote] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
@@ -87,12 +138,16 @@ export const TicketsTable = () => {
   };
 
   const handleStatusChange = async (newStatus) => {
-    if (!selectedTicket) return;
+    // Ignore extra clicks while a change is in flight, or when nothing would change
+    if (!selectedTicket || updatingStatus || selectedTicket.status === newStatus) return;
+    setUpdatingStatus(true);
     try {
       const updated = await updateTicket(selectedTicket.id, { status: newStatus });
-      setSelectedTicket((prev) => ({ ...prev, ...updated, status: newStatus }));
+      setSelectedTicket((prev) => ({ ...prev, ...updated, messages: prev.messages, status: newStatus }));
     } catch (err) {
       // Toast already shown in hook
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -131,7 +186,9 @@ export const TicketsTable = () => {
       const newMsg = await ticketsService.addMessage(selectedTicket.id, replyText.trim(), isInternalNote);
       setSelectedTicket((prev) => ({
         ...prev,
-        messages: [...(prev.messages || []), newMsg]
+        messages: (prev.messages || []).some((m) => m.id === newMsg.id)
+          ? prev.messages
+          : [...(prev.messages || []), newMsg]
       }));
       setReplyText('');
       showToast(isInternalNote ? 'Internal note added' : 'Reply sent to customer', 'success');
@@ -290,7 +347,7 @@ export const TicketsTable = () => {
         <>
           {/* Desktop Tabular View */}
           <div className="table-container hide-on-mobile">
-            <table className="data-table">
+            <table className="data-table data-table--compact">
               <thead>
                 <tr>
                   <th>Ticket</th>
@@ -313,10 +370,13 @@ export const TicketsTable = () => {
                       className={isPulsing ? 'row-pulse' : ''}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td style={{ fontWeight: 800, color: 'var(--accent)', whiteSpace: 'nowrap' }}>
-                        #{ticket.id}
+                      <td
+                        title={`#${ticket.id}`}
+                        style={{ fontWeight: 800, color: 'var(--accent)', whiteSpace: 'nowrap' }}
+                      >
+                        #{String(ticket.id).slice(-6).toUpperCase()}
                       </td>
-                      <td style={{ maxWidth: '320px' }}>
+                      <td style={{ maxWidth: '260px' }}>
                         <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: '2px' }}>
                           {ticket.subject}
                         </div>
@@ -496,6 +556,7 @@ export const TicketsTable = () => {
                         <button
                           key={st}
                           onClick={() => handleStatusChange(st)}
+                          disabled={updatingStatus}
                           style={{
                             padding: '8px 4px',
                             borderRadius: 'var(--radius-xs)',
@@ -504,7 +565,8 @@ export const TicketsTable = () => {
                             background: isCurrent ? 'var(--accent)' : 'var(--surface)',
                             color: isCurrent ? 'var(--accent-contrast)' : 'var(--text-muted)',
                             border: `1px solid ${isCurrent ? 'var(--accent)' : 'var(--border)'}`,
-                            cursor: 'pointer',
+                            cursor: updatingStatus ? 'wait' : 'pointer',
+                            opacity: updatingStatus && !isCurrent ? 0.6 : 1,
                             transition: 'all var(--transition-fast)',
                             textAlign: 'center'
                           }}

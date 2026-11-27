@@ -185,6 +185,8 @@ export class IngestionService {
       clientEmail: ticket.clientEmail,
       createdAt: ticket.createdAt,
       updatedAt: ticket.updatedAt,
+      // When Zuna support last replied. Lets the product show an "unread reply" badge.
+      lastAdminReplyAt: ticket.lastAdminReplyAt ?? null,
       ...(messages
         ? {
           messages: messages.map((m) => ({
@@ -217,13 +219,23 @@ export class IngestionService {
         where,
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
-        take: limit
+        take: limit,
+        include: {
+          messages: {
+            where: { sender: 'ADMIN' },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { createdAt: true }
+          }
+        }
       }),
       prisma.ticket.count({ where })
     ]);
 
     return {
-      data: tickets.map((t) => this.toExternalTicketDto(t)),
+      data: tickets.map((t) =>
+        this.toExternalTicketDto({ ...t, lastAdminReplyAt: t.messages[0]?.createdAt ?? null })
+      ),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) || 1 }
     };
   }
@@ -239,7 +251,11 @@ export class IngestionService {
     });
 
     if (!ticket) throw this.notFound(id);
-    return this.toExternalTicketDto(ticket, ticket.messages);
+    const lastAdmin = [...ticket.messages].reverse().find((m) => m.sender === 'ADMIN');
+    return this.toExternalTicketDto(
+      { ...ticket, lastAdminReplyAt: lastAdmin?.createdAt ?? null },
+      ticket.messages
+    );
   }
 
   static async addExternalMessage(product, id, { authorName, text, clientEmail }) {

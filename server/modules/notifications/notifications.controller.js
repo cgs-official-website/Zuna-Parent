@@ -47,6 +47,15 @@ export class NotificationsController {
     }
   }
 
+  static async markTicketAsRead(req, res, next) {
+    try {
+      const result = await NotificationsService.markTicketAsRead(req.params.ticketId, req.admin.id);
+      return res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async deleteNotification(req, res, next) {
     try {
       const { id } = req.params;

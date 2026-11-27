@@ -12,7 +12,7 @@ export const getAccessToken = () => {
 
 export const apiClient = axios.create({
   baseURL: '/api',
-  timeout: 8000,
+  timeout: 20000,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json'

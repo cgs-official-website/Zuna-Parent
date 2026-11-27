@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiBell, FiCheck, FiCheckCircle, FiInfo, FiAlertCircle } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../../hooks/useNotifications.js';
 
 export const NotificationDropdown = () => {
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   const [isOpen, setIsOpen] = useState(false);
+  const navigate = useNavigate();
   const dropdownRef = useRef(null);
 
   useEffect(() => {
@@ -155,7 +157,11 @@ export const NotificationDropdown = () => {
                 notifications.slice(0, 15).map((notif) => (
                   <div
                     key={notif.id}
-                    onClick={() => markAsRead(notif.id)}
+                    onClick={() => {
+                      if (!notif.isRead) markAsRead(notif.id);
+                      if (notif.path) navigate(notif.path);
+                      setIsOpen(false);
+                    }}
                     style={{
                       padding: 'var(--space-3) var(--space-4)',
                       borderBottom: '1px solid var(--border)',
@@ -191,7 +197,7 @@ export const NotificationDropdown = () => {
                             lineHeight: 1.4
                           }}
                         >
-                          {notif.message}
+                          {notif.text || notif.message}
                         </div>
                         <div
                           style={{
