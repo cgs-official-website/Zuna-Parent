@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { logger } from './logger.js';
 import { isTokenBlacklisted } from './redis.js';
 import { prisma } from './prisma.js';
+import { formatNotification } from './notificationFormatter.js';
 
 const ACCESS_TOKEN_SECRET = process.env.JWT_ACCESS_SECRET || 'dev_access_secret_key_change_in_production_32char';
 const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
@@ -43,10 +44,10 @@ export function initSocket(httpServer) {
         return 500;
       }
     });
-    pubClient.on('error', () => {}); // Catch error to prevent unhandled EventEmitter error
+    pubClient.on('error', () => { }); // Catch error to prevent unhandled EventEmitter error
 
     const subClient = pubClient.duplicate();
-    subClient.on('error', () => {}); // Catch error to prevent unhandled EventEmitter error
+    subClient.on('error', () => { }); // Catch error to prevent unhandled EventEmitter error
 
     pubClient.connect().then(() => {
       subClient.connect().then(() => {
@@ -196,8 +197,9 @@ export function emitDemoRequestCreated(demoRequest) {
  * @param {object} notification
  * @param {string|null} targetAdminId
  */
-export function emitNotification(notification, targetAdminId = null) {
+export function emitNotification(rawNotification, targetAdminId = null) {
   if (!adminNamespace) return;
+  const notification = formatNotification(rawNotification);
   if (targetAdminId) {
     adminNamespace.to(`admin:${targetAdminId}`).emit('notification:new', notification);
     logger.debug({ targetAdminId, notificationId: notification.id }, 'Realtime emitted notification:new to admin room');

@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { formatNotification } from '../../lib/notificationFormatter.js';
 
 export class NotificationsService {
   /**
@@ -27,61 +28,7 @@ export class NotificationsService {
       })
     ]);
 
-    // Format for frontend convenience (title, text, unread, icon, path)
-    const formatted = notifications.map((n) => {
-      const payload = typeof n.payload === 'object' && n.payload !== null ? n.payload : {};
-      let title = payload.title;
-      let text = payload.text;
-      let icon = payload.icon || 'Bell';
-      let path = payload.path || '/admin/dashboard/tickets';
-
-      if (!title) {
-        switch (n.type) {
-          case 'NEW_TICKET':
-            title = 'New Support Ticket';
-            text = `${payload.clientName || 'A customer'} raised ticket: "${payload.subject || 'Support issue'}"`;
-            icon = 'AlertCircle';
-            path = '/admin/dashboard/tickets';
-            break;
-          case 'TICKET_REPLY':
-            title = 'New Ticket Reply';
-            text = `${payload.authorName || 'User'} replied to ticket #${n.relatedTicketId || ''}`;
-            icon = 'MessageSquare';
-            path = '/admin/dashboard/tickets';
-            break;
-          case 'NEW_DEMO_REQUEST':
-            title = 'New Demo Request';
-            text = `${payload.contactName || 'Lead'} (${payload.companyName || 'Company'}) requested a demo`;
-            icon = 'Calendar';
-            path = '/admin/dashboard/demo-requests';
-            break;
-          case 'SLA_WARNING':
-            title = 'SLA Warning';
-            text = payload.message || 'Ticket is approaching SLA breach threshold';
-            icon = 'Clock';
-            path = '/admin/dashboard/tickets';
-            break;
-          default:
-            title = 'System Notification';
-            text = payload.message || '';
-        }
-      }
-
-      return {
-        id: n.id,
-        type: n.type,
-        title,
-        text,
-        icon,
-        path,
-        unread: !n.isRead,
-        isRead: n.isRead,
-        payload,
-        relatedTicketId: n.relatedTicketId,
-        relatedDemoRequestId: n.relatedDemoRequestId,
-        createdAt: n.createdAt
-      };
-    });
+    const formatted = notifications.map(formatNotification);
 
     return {
       data: formatted,
@@ -130,6 +77,23 @@ export class NotificationsService {
     return {
       updatedCount: result.count
     };
+  }
+
+  /**
+   * Mark every unread notification about one ticket as read (called when an
+   * admin opens that ticket, so the sidebar/bell badges drop immediately).
+   */
+  static async markTicketAsRead(ticketId, adminId) {
+    const result = await prisma.notification.updateMany({
+      where: {
+        relatedTicketId: ticketId,
+        isRead: false,
+        OR: [{ adminId }, { adminId: null }]
+      },
+      data: { isRead: true }
+    });
+
+    return { ticketId, updatedCount: result.count };
   }
 
   /**

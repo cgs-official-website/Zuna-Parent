@@ -129,7 +129,16 @@ export class TicketsService {
    * Update ticket status, priority, or assigned admin
    */
   static async updateTicket(id, updateData) {
-    const existing = await this.getTicketById(id);
+    // Lightweight lookup (no messages/joins) - only the assignee is needed for the email check
+    const existing = await prisma.ticket.findUnique({
+      where: { id },
+      select: { id: true, assignedAdminId: true }
+    });
+    if (!existing) {
+      const error = new Error(`Ticket with ID ${id} not found`);
+      error.statusCode = 404;
+      throw error;
+    }
 
     const updated = await prisma.ticket.update({
       where: { id },
@@ -155,7 +164,7 @@ export class TicketsService {
         ticket: updated,
         agentName: updated.assignedAdmin.name,
         agentEmail: updated.assignedAdmin.email
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     // Emit realtime update to Socket.io tickets room
@@ -193,7 +202,7 @@ export class TicketsService {
       clientEmail: ticket.clientEmail,
       authorName: admin.name,
       text
-    }).catch(() => {});
+    }).catch(() => { });
 
     // Emit realtime message event to Socket.io tickets room
     emitTicketMessage(id, message);

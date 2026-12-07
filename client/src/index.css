@@ -4,7 +4,8 @@
    ZUNA CENTRAL ADMIN — COFFEE SHOP / SAGE & CREAM DESIGN SYSTEM & TOKENS
    ========================================================================== */
 
-:root, [data-theme="light"] {
+:root,
+[data-theme="light"] {
   /* Strict Spacing Scale */
   --space-1: 4px;
   --space-2: 8px;
@@ -20,18 +21,30 @@
   --space-12: 96px;
 
   /* Reference Design Tokens (Coffee Shop Palette) */
-  --bg-page: #F6EFE0;          /* warm cream page background */
-  --bg-card: #FCF8EE;          /* light cream cards */
-  --bg-sage: #A9BCA0;          /* sage green sections / banners */
-  --bg-sage-soft: #DCE5D5;     /* light sage (icon wrappers, badges, hover) */
-  --primary: #4A6B50;          /* deep forest green - primary buttons, active sidebar, icons */
-  --primary-dark: #3A5640;     /* hover for primary */
-  --accent: #E8773F;           /* orange - ONLY main CTAs */
-  --accent-dark: #D0642D;      /* orange hover */
-  --text-heading: #2B2118;     /* warm dark brown-black */
-  --text-body: #5A5148;        /* body text */
-  --text-muted: #8C8378;       /* secondary text */
-  --border: #E6DCC8;           /* soft cream border */
+  --bg-page: #F6EFE0;
+  /* warm cream page background */
+  --bg-card: #FCF8EE;
+  /* light cream cards */
+  --bg-sage: #A9BCA0;
+  /* sage green sections / banners */
+  --bg-sage-soft: #DCE5D5;
+  /* light sage (icon wrappers, badges, hover) */
+  --primary: #4A6B50;
+  /* deep forest green - primary buttons, active sidebar, icons */
+  --primary-dark: #3A5640;
+  /* hover for primary */
+  --accent: #E8773F;
+  /* orange - ONLY main CTAs */
+  --accent-dark: #D0642D;
+  /* orange hover */
+  --text-heading: #2B2118;
+  /* warm dark brown-black */
+  --text-body: #5A5148;
+  /* body text */
+  --text-muted: #8C8378;
+  /* secondary text */
+  --border: #E6DCC8;
+  /* soft cream border */
   --border-strong: #D5C7B0;
   --shadow-card: 0 8px 24px rgba(74, 107, 80, 0.10);
   --radius-card: 24px;
@@ -59,7 +72,8 @@
   /* Semantic System Mappings for Admin Components */
   --bg: var(--bg-page);
   --surface: var(--bg-card);
-  --surface-2: #F1EBDB;        /* table hover & secondary surface */
+  --surface-2: #F1EBDB;
+  /* table hover & secondary surface */
   --surface-3: #E6DCC8;
   --surface-overlay: rgba(43, 33, 24, 0.45);
 
@@ -146,7 +160,9 @@
    GLOBAL BASE STYLES
    ========================================================================== */
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
@@ -168,9 +184,16 @@ body {
   line-height: 1.6;
   transition: background-color var(--transition-normal), color var(--transition-normal);
   overflow-x: hidden;
+  /* fallback for very old browsers */
+  overflow-x: clip;
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   font-family: var(--font-display);
   font-weight: 700;
   color: var(--text-heading);
@@ -182,7 +205,10 @@ a {
   text-decoration: none;
 }
 
-button, input, select, textarea {
+button,
+input,
+select,
+textarea {
   font-family: inherit;
   font-size: inherit;
 }
@@ -270,7 +296,9 @@ button {
 }
 
 @keyframes spin {
-  100% { transform: rotate(360deg); }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 .spin-icon {
@@ -431,8 +459,17 @@ textarea::placeholder,
 }
 
 @keyframes pulseDot {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.85); }
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
 }
 
 /* Priority Badges: URGENT red, HIGH orange, MEDIUM amber, LOW sage */
@@ -493,8 +530,13 @@ textarea::placeholder,
 
 /* Shimmer Loading Animation */
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 .skeleton-shimmer {
@@ -506,8 +548,13 @@ textarea::placeholder,
 
 /* Live Row Highlight Pulse */
 @keyframes rowPulse {
-  0% { background-color: var(--accent-light); }
-  100% { background-color: transparent; }
+  0% {
+    background-color: var(--accent-light);
+  }
+
+  100% {
+    background-color: transparent;
+  }
 }
 
 .row-pulse {
@@ -522,13 +569,20 @@ textarea::placeholder,
    RESPONSIVE LAYOUT & CONTAINER GRIDS
    ========================================================================== */
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html, body {
+/* NOTE: overflow-x:hidden turns the element into a scroll container and silently breaks
+   position:sticky for the sidebar/header. "clip" hides overflow WITHOUT creating one. */
+html,
+body {
   max-width: 100vw;
   overflow-x: hidden;
+  /* fallback for very old browsers */
+  overflow-x: clip;
 }
 
 .admin-layout {
@@ -538,6 +592,8 @@ html, body {
   background: var(--bg-page);
   position: relative;
   overflow-x: hidden;
+  /* fallback for very old browsers */
+  overflow-x: clip;
 }
 
 .admin-main {
@@ -558,6 +614,7 @@ html, body {
 }
 
 @media (min-width: 640px) {
+
   .admin-container,
   .admin-page-container {
     padding: var(--space-6) var(--space-5);
@@ -565,6 +622,7 @@ html, body {
 }
 
 @media (min-width: 1024px) {
+
   .admin-container,
   .admin-page-container {
     padding: var(--space-8) var(--space-6);
@@ -577,6 +635,7 @@ html, body {
 }
 
 @media (max-width: 960px) {
+
   .col-span-2-responsive,
   div[style*="span 2"],
   .col-span-2 {
@@ -612,7 +671,10 @@ html, body {
   }
 
   /* Prevent auto zoom on iOS */
-  input, select, textarea, .input-field {
+  input,
+  select,
+  textarea,
+  .input-field {
     font-size: 16px !important;
   }
 }
@@ -694,6 +756,13 @@ html, body {
   border-collapse: collapse;
   text-align: left;
   font-size: 0.875rem;
+}
+
+/* Compact variant: fits all columns at 100% zoom without horizontal scrolling */
+.data-table.data-table--compact th,
+.data-table.data-table--compact td {
+  padding-left: 10px;
+  padding-right: 10px;
 }
 
 .data-table th {

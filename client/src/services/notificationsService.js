@@ -2,7 +2,7 @@ import { apiClient } from './apiClient.js';
 
 export const notificationsService = {
   async listNotifications() {
-    const response = await apiClient.get('/admin/notifications');
+    const response = await apiClient.get('/admin/notifications', { params: { limit: 100 } });
     return response.data?.data || response.data;
   },
 
@@ -12,7 +12,12 @@ export const notificationsService = {
   },
 
   async markAllAsRead() {
-    const response = await apiClient.post('/admin/notifications/mark-all-read');
+    const response = await apiClient.patch('/admin/notifications/read-all');
+    return response.data?.data || response.data;
+  },
+
+  async markTicketAsRead(ticketId) {
+    const response = await apiClient.patch(`/admin/notifications/ticket/${ticketId}/read`);
     return response.data?.data || response.data;
   }
 };

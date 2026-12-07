@@ -60,6 +60,7 @@ export const ProductForm = ({ product, onSubmit, onCancel, loading }) => {
             <option value="SCHOOL">School MS</option>
             <option value="COLLEGE">College MS</option>
             <option value="HOSPITAL">Hospital MS</option>
+            <option value="TURF">Turf Booking</option>
             <option value="GENERAL">General Support</option>
           </select>
         </div>

@@ -23,9 +23,11 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useSocket } from '../../context/SocketContext.jsx';
 import { NotificationDropdown } from './NotificationDropdown.jsx';
+import { NotificationProvider, useNotifications } from '../../context/NotificationContext.jsx';
 import { RoleBadge } from '../common/Badge.jsx';
 
-export const DashboardLayout = () => {
+const DashboardLayoutInner = () => {
+  const { unreadTicketCount } = useNotifications();
   const { user, logout } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
   const { isConnected } = useSocket();
@@ -209,6 +211,7 @@ export const DashboardLayout = () => {
                 title={isCollapsed ? item.label : undefined}
                 className="admin-sidebar-link"
                 style={{
+                  position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '12px',
@@ -224,7 +227,30 @@ export const DashboardLayout = () => {
                 }}
               >
                 <Icon size={18} color={isActive ? '#FFFFFF' : 'currentColor'} />
-                {!isCollapsed && <span>{item.label}</span>}
+                {!isCollapsed && <span style={{ flex: 1 }}>{item.label}</span>}
+                {item.label === 'Tickets' && unreadTicketCount > 0 && (
+                  <span
+                    aria-label={`${unreadTicketCount} unread ticket updates`}
+                    style={{
+                      background: isActive ? '#FFFFFF' : 'var(--accent)',
+                      color: isActive ? 'var(--primary)' : 'var(--accent-contrast)',
+                      fontSize: '0.6875rem',
+                      fontWeight: 800,
+                      minWidth: '20px',
+                      height: '20px',
+                      padding: '0 6px',
+                      borderRadius: 'var(--radius-full)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      ...(isCollapsed
+                        ? { position: 'absolute', top: '2px', right: '6px', minWidth: '16px', height: '16px', fontSize: '0.625rem', padding: '0 4px' }
+                        : {})
+                    }}
+                  >
+                    {unreadTicketCount > 99 ? '99+' : unreadTicketCount}
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -493,5 +519,11 @@ export const DashboardLayout = () => {
     </div>
   );
 };
+
+export const DashboardLayout = () => (
+  <NotificationProvider>
+    <DashboardLayoutInner />
+  </NotificationProvider>
+);
 
 export default DashboardLayout;

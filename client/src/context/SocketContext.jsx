@@ -74,8 +74,12 @@ export const SocketProvider = ({ children }) => {
       window.dispatchEvent(new CustomEvent('socket:ticket:updated', { detail: ticket }));
     });
 
+    socketInstance.on('ticket:message', (payload) => {
+      window.dispatchEvent(new CustomEvent('socket:ticket:message', { detail: payload }));
+    });
+
     socketInstance.on('notification:new', (notification) => {
-      showToast(`🔔 ${notification.title || 'New Alert'}: ${notification.message || ''}`, 'info', 5000);
+      showToast(`🔔 ${notification.title || 'New Alert'}${notification.text ? ': ' + notification.text : ''}`, 'info', 5000);
       window.dispatchEvent(new CustomEvent('socket:notification:new', { detail: notification }));
     });
 
