@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useRef } from 'r
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext.jsx';
 import { useToast } from './ToastContext.jsx';
+import { getAccessToken } from '../services/apiClient.js';
 import { FiWifiOff, FiCheck } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -26,9 +27,16 @@ export const SocketProvider = ({ children }) => {
       return;
     }
 
-    // Connect to /admin namespace with credentials
-    const socketUrl = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+    // Connect to /admin namespace with credentials and JWT access token
+    const socketUrl = (
+      import.meta.env.VITE_SOCKET_URL ||
+      (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '') ||
+      window.location.origin
+    )
+      .trim()
+      .replace(/\/+$/, '');
     const socketInstance = io(`${socketUrl}/admin`, {
+      auth: (cb) => cb({ token: getAccessToken() }),
       withCredentials: true,
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 20,
