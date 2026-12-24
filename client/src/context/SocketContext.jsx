@@ -28,13 +28,16 @@ export const SocketProvider = ({ children }) => {
     }
 
     // Connect to /admin namespace with credentials and JWT access token
-    const socketUrl = (
+    let socketUrl = (
       import.meta.env.VITE_SOCKET_URL ||
       (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '') ||
       window.location.origin
     )
       .trim()
       .replace(/\/+$/, '');
+    if (socketUrl && !socketUrl.startsWith('/') && !/^https?:\/\//i.test(socketUrl)) {
+      socketUrl = `https://${socketUrl}`;
+    }
     const socketInstance = io(`${socketUrl}/admin`, {
       auth: (cb) => cb({ token: getAccessToken() }),
       withCredentials: true,

@@ -10,7 +10,10 @@ export const getAccessToken = () => {
   return inMemoryAccessToken;
 };
 
-const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+let rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+if (rawApiUrl && !rawApiUrl.startsWith('/') && !/^https?:\/\//i.test(rawApiUrl)) {
+  rawApiUrl = `https://${rawApiUrl}`;
+}
 export const API_BASE_URL = rawApiUrl
   ? (rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`)
   : '/api';
