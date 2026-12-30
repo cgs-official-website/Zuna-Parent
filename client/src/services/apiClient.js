@@ -10,8 +10,16 @@ export const getAccessToken = () => {
   return inMemoryAccessToken;
 };
 
+let rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+if (rawApiUrl && !rawApiUrl.startsWith('/') && !/^https?:\/\//i.test(rawApiUrl)) {
+  rawApiUrl = `https://${rawApiUrl}`;
+}
+export const API_BASE_URL = rawApiUrl
+  ? (rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`)
+  : '/api';
+
 export const apiClient = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
   timeout: 20000,
   withCredentials: true,
   headers: {
@@ -76,7 +84,7 @@ apiClient.interceptors.response.use(
 
       try {
         const { data } = await axios.post(
-          '/api/auth/refresh',
+          `${API_BASE_URL}/auth/refresh`,
           {},
           { withCredentials: true }
         );
