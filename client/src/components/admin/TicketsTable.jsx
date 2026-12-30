@@ -675,13 +675,13 @@ export const TicketsTable = () => {
                           borderRadius: 'var(--radius-sm)',
                           background: msg.isInternal ? 'var(--warning-bg)' : 'var(--surface-2)',
                           border: `1px solid ${msg.isInternal ? 'rgba(245, 158, 11, 0.3)' : 'var(--border)'}`,
-                          alignSelf: msg.senderRole === 'ADMIN' ? 'flex-end' : 'flex-start',
+                          alignSelf: msg.sender === 'ADMIN' ? 'flex-end' : 'flex-start',
                           maxWidth: '90%'
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', marginBottom: '4px', fontSize: '0.75rem' }}>
                           <span style={{ fontWeight: 700, color: msg.isInternal ? 'var(--warning)' : 'var(--accent)' }}>
-                            {msg.authorAdmin?.name || msg.senderName || 'Support Team'}{' '}
+                            {msg.authorName || 'Support Team'}{' '}
                             {msg.isInternal && '(Internal Note)'}
                           </span>
                           <span style={{ color: 'var(--text-muted)' }}>
